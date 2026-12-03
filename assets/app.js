@@ -9,40 +9,48 @@ const SVG = "http://www.w3.org/2000/svg";
 // ---------------------------------------------------------------- state ----
 
 const DEFAULT_STATE = {
+  // shared by every column — set on the baseline card
   dataset: "tpch",
+  scaleFactor: 10,
+  messiness: "clean",
+  writeEngine: "spark",
   scale: "abs",
+  // per column: only catalog and read engine vary
   columns: [
-    { slot: 0, catalog: "s3tables", scaleFactor: 10, messiness: "clean", writeEngine: "spark", readEngine: "duckdb" },
-    { slot: 1, catalog: "lakekeeper", scaleFactor: 10, messiness: "clean", writeEngine: "spark", readEngine: "duckdb" },
-    { slot: 2, catalog: "lakekeeper", scaleFactor: 10, messiness: "messy", writeEngine: "spark", readEngine: "duckdb" },
+    { slot: 0, catalog: "s3tables", readEngine: "duckdb" },
+    { slot: 1, catalog: "lakekeeper", readEngine: "duckdb" },
+    { slot: 2, catalog: "lakekeeper", readEngine: "spark" },
   ],
 };
 
 let state = loadState();
 
-// URL format: ?d=tpch&c=0.s3tables.10.clean.spark.duckdb~1.lakekeeper...
+// URL format: ?d=tpch&sf=10&m=clean&w=spark&c=0.s3tables.duckdb~1.lakekeeper.duckdb
 function loadState() {
   const p = new URLSearchParams(location.search);
   const dataset = p.get("d");
+  const scaleFactor = Number(p.get("sf"));
+  const messiness = p.get("m");
+  const writeEngine = p.get("w");
   const raw = p.get("c");
-  if (!dataset || !raw || !byId(DATASETS, dataset)) return structuredClone(DEFAULT_STATE);
+  if (!raw || !byId(DATASETS, dataset) || !SCALE_FACTORS.includes(scaleFactor) ||
+      !byId(MESSINESS, messiness) || !byId(ENGINES, writeEngine)) return structuredClone(DEFAULT_STATE);
   const used = new Set();
   const columns = raw.split("~").map((s) => {
-    const [slot, catalog, sf, messiness, writeEngine, readEngine] = s.split(".");
-    return { slot: +slot, catalog, scaleFactor: +sf, messiness, writeEngine, readEngine };
+    const [slot, catalog, readEngine] = s.split(".");
+    return { slot: +slot, catalog, readEngine };
   }).filter((c) =>
     c.slot >= 0 && c.slot < MAX_COLS && !used.has(c.slot) && used.add(c.slot) &&
-    byId(CATALOGS, c.catalog) && SCALE_FACTORS.includes(c.scaleFactor) &&
-    byId(MESSINESS, c.messiness) && byId(ENGINES, c.writeEngine) && byId(ENGINES, c.readEngine));
+    byId(CATALOGS, c.catalog) && byId(ENGINES, c.readEngine));
   if (!columns.length) return structuredClone(DEFAULT_STATE);
-  return { dataset, scale: p.get("v") === "rel" ? "rel" : "abs", columns };
+  return { dataset, scaleFactor, messiness, writeEngine, scale: p.get("v") === "rel" ? "rel" : "abs", columns };
 }
 
 function saveState() {
   const c = state.columns
-    .map((x) => [x.slot, x.catalog, x.scaleFactor, x.messiness, x.writeEngine, x.readEngine].join("."))
+    .map((x) => [x.slot, x.catalog, x.readEngine].join("."))
     .join("~");
-  const qs = `?d=${state.dataset}&c=${c}${state.scale === "rel" ? "&v=rel" : ""}`;
+  const qs = `?d=${state.dataset}&sf=${state.scaleFactor}&m=${state.messiness}&w=${state.writeEngine}&c=${c}${state.scale === "rel" ? "&v=rel" : ""}`;
   history.replaceState(null, "", qs + location.hash);
 }
 
@@ -89,8 +97,8 @@ const geomean = (xs) => Math.exp(xs.reduce((a, x) => a + Math.log(x), 0) / xs.le
 function colTitle(c) {
   return `${label(ENGINES, c.readEngine)} on ${label(CATALOGS, c.catalog)}`;
 }
-function colSub(c) {
-  return `SF ${c.scaleFactor} · ${label(MESSINESS, c.messiness)} · written by ${label(ENGINES, c.writeEngine)}`;
+function sharedDesc() {
+  return `${label(DATASETS, state.dataset)} SF ${state.scaleFactor} · ${label(MESSINESS, state.messiness)} metadata · written by ${label(ENGINES, state.writeEngine)}`;
 }
 
 function toast(msg) {
@@ -123,6 +131,9 @@ function renderConfigs() {
     const id = (k) => `c${c.slot}-${k}`;
     const set = (k, cast = (v) => v) => (v) => { c[k] = cast(v); update(); };
     const isBase = i === 0;
+    // shared knobs: editable on the baseline, shown disabled elsewhere
+    const shared = (k, text, opts, key = k, cast = (v) => v) =>
+      field(id(k), text, select(id(k), opts, state[key], (v) => { state[key] = cast(v); update(); }, !isBase));
 
     const card = el("div", { class: "card config", style: `--c:${color(c.slot)}` },
       el("div", { class: "config-head" },
@@ -137,18 +148,14 @@ function renderConfigs() {
           : null),
       field(id("catalog"), "Catalog",
         select(id("catalog"), CATALOGS.map((x) => ({ value: x.id, label: x.label })), c.catalog, set("catalog"))),
-      field(id("dataset"), "Benchmark",
-        select(id("dataset"), DATASETS.map((x) => ({ value: x.id, label: x.label })), state.dataset,
-          (v) => { state.dataset = v; update(); }, !isBase),
-        isBase ? null : el("span", { class: "locked" }, " · same as baseline")),
-      el("div", { class: "field-row" },
-        field(id("sf"), "Scale factor",
-          select(id("sf"), SCALE_FACTORS.map((x) => ({ value: x, label: `SF ${x}` })), c.scaleFactor, set("scaleFactor", Number))),
-        field(id("mess"), "Metadata",
-          select(id("mess"), MESSINESS.map((x) => ({ value: x.id, label: x.label })), c.messiness, set("messiness")))),
-      el("div", { class: "field-row" },
-        field(id("w"), "Write engine", select(id("w"), engineOpts, c.writeEngine, set("writeEngine"))),
-        field(id("r"), "Read engine", select(id("r"), engineOpts, c.readEngine, set("readEngine")))),
+      field(id("r"), "Read engine", select(id("r"), engineOpts, c.readEngine, set("readEngine"))),
+      el("div", { class: isBase ? "shared" : "shared locked-group" },
+        el("div", { class: "shared-label" }, isBase ? "Shared by all columns" : "Locked to baseline"),
+        shared("dataset", "Benchmark", DATASETS.map((x) => ({ value: x.id, label: x.label }))),
+        el("div", { class: "field-row" },
+          shared("sf", "Scale factor", SCALE_FACTORS.map((x) => ({ value: x, label: `SF ${x}` })), "scaleFactor", Number),
+          shared("mess", "Metadata", MESSINESS.map((x) => ({ value: x.id, label: x.label })), "messiness")),
+        shared("w", "Write engine", engineOpts, "writeEngine")),
     );
     root.append(card);
   });
@@ -186,8 +193,7 @@ function renderTiles(results) {
       el("div", { class: "tile-big" }, t.v, el("span", { class: "unit" }, t.u)),
       el("div", { class: "tile-meta" },
         el("span", {}, `geomean ${fmtSec(gm)} s`),
-        i === 0 ? el("span", {}, "baseline") : el("span", { class: "delta" }, describeRatio(ratio))),
-      el("div", { class: "tile-sub" }, colSub(r.col)));
+        i === 0 ? el("span", {}, "baseline") : el("span", { class: "delta" }, describeRatio(ratio)))));
   }));
 }
 
@@ -333,7 +339,6 @@ function renderTable(results) {
       el("div", { class: "th-col" },
         el("span", { class: "th-title" }, el("span", { class: "swatch" }), `${letter(r.col.slot)} · ${colTitle(r.col)}`,
           i === 0 ? el("span", { class: "badge" }, "baseline") : null),
-        el("span", { class: "th-sub" }, colSub(r.col)),
         i === 0 ? el("span", { class: "th-sub" }, "seconds") : el("span", { class: "th-sub" }, "seconds · ratio to baseline"))))));
 
   const tbody = el("tbody");
@@ -364,7 +369,7 @@ function renderTable(results) {
 function exportCsv() {
   const results = compute();
   const esc = (s) => `"${String(s).replace(/"/g, '""')}"`;
-  const header = ["query", ...results.map((r) => `${letter(r.col.slot)}: ${colTitle(r.col)} (${colSub(r.col)})`)];
+  const header = ["query", ...results.map((r) => `${letter(r.col.slot)}: ${colTitle(r.col)} (${sharedDesc()})`)];
   const lines = [header.map(esc).join(",")];
   results[0].rows.forEach((row, q) => lines.push([row.query, ...results.map((r) => r.rows[q].seconds)].join(",")));
   const blob = new Blob([lines.join("\n")], { type: "text/csv" });
@@ -376,11 +381,15 @@ function exportCsv() {
 // ---------------------------------------------------------------- main ----
 
 function compute() {
-  return state.columns.map((col) => ({ col, rows: getResults({ ...col, dataset: state.dataset }) }));
+  return state.columns.map((col) => ({ col, rows: getResults({
+    ...col, dataset: state.dataset, scaleFactor: state.scaleFactor,
+    messiness: state.messiness, writeEngine: state.writeEngine,
+  }) }));
 }
 
 function update() {
   saveState();
+  document.getElementById("shared-desc").textContent = sharedDesc();
   renderConfigs();
   const results = compute();
   renderTiles(results);

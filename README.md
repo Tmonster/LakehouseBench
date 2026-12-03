@@ -6,14 +6,16 @@ The report page lets you configure comparison **columns**. Each one has:
 
 | Knob | Options |
 |---|---|
-| Catalog | AWS S3 Tables, AWS Glue, Unity Catalog, Apache Polaris, Lakekeeper, Project Nessie |
-| Benchmark | TPC-H, TPC-DS (shared by all columns, set on the baseline) |
-| ↳ Scale factor | 1, 10, 100, 1000 |
-| ↳ Metadata messiness | Clean, Moderate, Messy |
-| Write engine | DuckDB, Spark, Snowflake, Trino, Databricks |
-| Read engine | DuckDB, Spark, Snowflake, Trino, Databricks |
+| Catalog *(per column)* | AWS S3 Tables, AWS Glue, Unity Catalog, Apache Polaris, Lakekeeper, Project Nessie |
+| Read engine *(per column)* | DuckDB, Spark, Snowflake, Trino, Databricks |
+| Benchmark *(baseline only)* | TPC-H, TPC-DS |
+| ↳ Scale factor *(baseline only)* | 1, 10, 100, 1000 |
+| ↳ Metadata messiness *(baseline only)* | Clean, Moderate, Messy |
+| Write engine *(baseline only)* | DuckDB, Spark, Snowflake, Trino, Databricks |
 
-The first column is the baseline. You can have up to 8 columns, and each new one starts as a copy of the last.
+The baseline-only knobs are set on the first column and locked for every other column, so every column reads the same data and only the catalog and read engine change.
+
+You can have up to 8 columns, and each new one starts as a copy of the last.
 The page shows summary tiles, a per-query chart (in seconds or relative to the baseline) and a
 per-query results table. The configuration is stored in the URL, so a link reproduces the comparison.
 

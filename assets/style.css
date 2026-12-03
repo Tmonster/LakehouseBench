@@ -166,6 +166,8 @@ p { margin: 0; }
 .field select:hover { border-color: var(--border-strong); }
 .field select:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
 .field select:disabled { cursor: not-allowed; opacity: .7; }
+.shared { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border-strong); }
+.shared-label { font-size: .72rem; font-weight: 600; color: var(--text-2); margin-bottom: 8px; }
 .locked { font-size: .72rem; color: var(--text-3); text-transform: none; letter-spacing: 0; font-weight: 500; }
 .add-col {
   min-height: 200px; display: grid; place-items: center; text-align: center; cursor: pointer;
