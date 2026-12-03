@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lakehouse Catalog Benchmark – Report</title>
+  <meta name="description" content="Compare open table format query performance across catalogs, writing engines and reading engines.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css">
+  <script>
+    // apply saved theme before paint
+    try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="16" r="16" fill="var(--accent)"/><rect x="8" y="9" width="16" height="3.2" rx="1.6" fill="#000"/><rect x="8" y="14.4" width="11" height="3.2" rx="1.6" fill="#000"/><rect x="8" y="19.8" width="6" height="3.2" rx="1.6" fill="#000"/></svg>
+        </span>
+        <span class="brand-text">catalog<span class="brand-dim">bench</span></span>
+      </a>
+      <nav class="nav-links">
+        <a href="#report" class="active">Report</a>
+        <a href="#methodology">Methodology</a>
+        <a href="#about">About</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="icon-btn" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle dark mode">
+          <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <p class="eyebrow">Open table format benchmark</p>
+        <h1>How fast is your <span class="hl">lakehouse catalog</span>?</h1>
+        <p class="lede">Pick a catalog, a dataset, the engine that wrote it and the engine that reads it. Add columns to compare configurations side by side, query by query.</p>
+        <div class="notice" role="note">
+          <strong>Preview.</strong> The numbers on this page are synthetic placeholders that show the shape of the report – no benchmark has been run yet.
+        </div>
+      </div>
+    </section>
+
+    <section id="report" class="wrap section">
+      <div class="section-head">
+        <h2>Configurations</h2>
+        <div class="toolbar">
+          <button class="btn btn-ghost" id="copy-link" title="Copy a link to this exact comparison">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+            <span>Copy link</span>
+          </button>
+          <button class="btn btn-ghost" id="export-csv">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+            <span>CSV</span>
+          </button>
+        </div>
+      </div>
+      <p class="muted section-sub">The first column is the <strong>baseline</strong>. Every other column runs the same dataset and is compared against it.</p>
+
+      <div class="configs" id="configs"></div>
+
+      <div class="section-head mt">
+        <h2>Summary</h2>
+      </div>
+      <div class="tiles" id="tiles"></div>
+
+      <div class="section-head mt">
+        <h2>Per-query runtime</h2>
+        <div class="seg" role="radiogroup" aria-label="Chart scale" id="scale-toggle">
+          <button role="radio" aria-checked="true" data-scale="abs">Seconds</button>
+          <button role="radio" aria-checked="false" data-scale="rel">vs. baseline</button>
+        </div>
+      </div>
+      <div class="card chart-card">
+        <div class="legend" id="legend"></div>
+        <div class="chart" id="chart"></div>
+        <div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="section-head mt">
+        <h2>Results table</h2>
+        <span class="muted small">Wall-clock seconds, lower is better. <span class="best-key">Bold</span> = fastest in row.</span>
+      </div>
+      <div class="card table-card">
+        <div class="table-scroll">
+          <table class="results" id="results"></table>
+        </div>
+      </div>
+    </section>
+
+    <section id="methodology" class="wrap section">
+      <h2>Methodology</h2>
+      <div class="grid-3">
+        <div class="card pad">
+          <h3>Write</h3>
+          <p>The <em>writing engine</em> generates the dataset at the chosen scale factor and commits it as Iceberg tables through the chosen catalog.</p>
+        </div>
+        <div class="card pad">
+          <h3>Mess it up</h3>
+          <p><em>Metadata messiness</em> replays a workload of appends, updates and deletes so the tables carry realistic snapshot history, small files and delete files.</p>
+        </div>
+        <div class="card pad">
+          <h3>Read</h3>
+          <p>The <em>reading engine</em> resolves each table through the catalog and runs every query cold, then warm; we report the median of the warm runs.</p>
+        </div>
+      </div>
+      <div class="card pad mt-sm">
+        <h3>Messiness levels</h3>
+        <dl class="defs" id="messiness-defs"></dl>
+      </div>
+    </section>
+
+    <section id="about" class="wrap section">
+      <h2>About</h2>
+      <p class="muted">An open benchmark for open table formats. Configurations are encoded in the page URL, so any comparison can be shared by copying the link.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <span>catalogbench · preview build</span>
+    </div>
+  </footer>
+
+  <script type="module" src="assets/app.js"></script>
+</body>
+</html>
