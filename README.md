@@ -18,24 +18,23 @@ The page shows summary tiles, a per-query chart (in seconds or relative to the b
 per-query results table. The configuration is stored in the URL, so a link reproduces the comparison.
 
 > **Status:** preview. The numbers are synthetic and come from `getResults()` in
-> `site/assets/data.js`. To plug in real runs, replace that function; the UI only
+> `assets/data.js`. To plug in real runs, replace that function; the UI only
 > depends on its return shape `[{ query: "Q1", seconds: 1.23 }, …]`.
 
 ## Layout
 
 ```
-site/                 static site, deployed as-is (no build step)
-  index.html
-  assets/data.js      knob definitions + result source (currently synthetic)
-  assets/app.js       state, URL sync, config cards, tiles, chart, table, CSV export
-  assets/style.css
-.github/workflows/pages.yml   deploys site/ to GitHub Pages on push to main
+index.html            the report page (static, no build step)
+assets/data.js        knob definitions + result source (currently synthetic)
+assets/app.js         state, URL sync, config cards, tiles, chart, table, CSV export
+assets/style.css
+.nojekyll             serve files as-is (GitHub Pages: deploy from branch main, /)
 ```
 
 ## Run locally
 
 ```sh
-python3 -m http.server -d site 8000   # then open http://localhost:8000
+python3 -m http.server 8000   # then open http://localhost:8000
 ```
 
 ES modules need to be served over HTTP. Opening the file directly with `file://` won't work.
