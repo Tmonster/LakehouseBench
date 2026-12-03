@@ -1,0 +1,33 @@
+# Named catalogs the benchmark can run against.  Pick one with --catalog <name>.
+#
+# type = "rest"      Any Iceberg REST catalog: Lakekeeper, Polaris, Nessie, Unity, Gravitino, ...
+# type = "s3tables"  AWS S3 Tables (Iceberg REST endpoint, SigV4)        [unverified]
+# type = "glue"      AWS Glue Data Catalog (Iceberg REST endpoint, SigV4) [unverified]
+
+# Local Lakekeeper started by docker/lakekeeper/docker-compose.yml.
+[catalogs.local]
+type = "rest"
+uri = "http://localhost:18181/catalog"
+warehouse = "lakebench"
+# The catalog vends short-lived S3 credentials per table, so engines need none.
+access_delegation = "vended-credentials"
+
+# [catalogs.lakekeeper-prod]
+# type = "rest"
+# uri = "https://lakekeeper.example.com/catalog"
+# warehouse = "lakebench"
+# auth = "oauth2"
+# oauth2_server_uri = "https://idp.example.com/oauth/token"
+# client_id = "..."
+# client_secret_env = "LAKEKEEPER_CLIENT_SECRET"   # read from this env var
+# scope = "lakekeeper"
+
+# [catalogs.s3tables]
+# type = "s3tables"
+# warehouse = "arn:aws:s3tables:us-east-1:123456789012:bucket/lakebench"
+# region = "us-east-1"
+
+# [catalogs.glue]
+# type = "glue"
+# warehouse = "123456789012"   # AWS account id
+# region = "us-east-1"

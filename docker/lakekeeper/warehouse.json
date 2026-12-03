@@ -1,0 +1,21 @@
+{
+  "warehouse-name": "lakebench",
+  "project-id": "00000000-0000-0000-0000-000000000000",
+  "storage-profile": {
+    "type": "s3",
+    "bucket": "lakebench",
+    "key-prefix": "warehouse",
+    "endpoint": "http://localhost:19300",
+    "sts-endpoint": "http://localhost:19300",
+    "region": "local-01",
+    "path-style-access": true,
+    "flavor": "s3-compat",
+    "sts-enabled": true
+  },
+  "storage-credential": {
+    "type": "s3",
+    "credential-type": "access-key",
+    "access-key-id": "lakebench",
+    "secret-access-key": "lakebench-secret"
+  }
+}
