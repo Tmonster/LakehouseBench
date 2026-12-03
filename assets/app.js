@@ -193,7 +193,7 @@ function renderTiles(results) {
       el("div", { class: "tile-big" }, t.v, el("span", { class: "unit" }, t.u)),
       el("div", { class: "tile-meta" },
         el("span", {}, `geomean ${fmtSec(gm)} s`),
-        i === 0 ? el("span", {}, "baseline") : el("span", { class: "delta" }, describeRatio(ratio)))));
+        i === 0 ? el("span", {}, "baseline") : el("span", { class: "delta" }, describeRatio(ratio))));
   }));
 }
 
