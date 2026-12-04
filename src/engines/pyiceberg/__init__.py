@@ -15,7 +15,7 @@ import duckdb
 import pyarrow as pa
 import pyiceberg
 from pyiceberg.catalog import Catalog
-from pyiceberg.exceptions import NoSuchNamespaceError, NoSuchTableError
+from pyiceberg.exceptions import NoSuchNamespaceError
 
 from engines.base import Engine
 from lakebench.config import CatalogConfig
@@ -41,14 +41,9 @@ class PyIcebergEngine(Engine):
         except NoSuchNamespaceError:
             return []
 
-    def drop_table(self, namespace: str, table: str) -> None:
-        try:
-            self.iceberg.purge_table((namespace, table))
-        except NoSuchTableError:
-            pass
-
     def create_table(self, namespace: str, table: str, parquet: Path) -> None:
-        create_table.create_table(self.iceberg, namespace, table, parquet)
+        create_table.create_table(self.iceberg, namespace, table, parquet,
+                                  after_create=lambda: self._table_created(namespace, table))
 
     def write(self, namespace: str, table: str, parquet: Path) -> None:
         write.append(self.iceberg, namespace, table, parquet)

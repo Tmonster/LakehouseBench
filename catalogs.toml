@@ -31,3 +31,20 @@ access_delegation = "vended-credentials"
 # type = "glue"
 # warehouse = "123456789012"   # AWS account id
 # region = "us-east-1"
+
+# AWS S3 Tables in this account/region, in two table buckets that differ only in
+# per-table compaction (set on every table right after it is loaded).  The bucket
+# ARN is resolved at runtime from STS, so no account id lives in this file.
+[catalogs.s3tables_compaction_on]
+type = "s3tables"
+region = "eu-north-1"
+table_bucket = "lakebench-compaction-on"
+compaction = "on"
+# give S3 Tables' background compaction time to run before benchmarking
+settle_minutes = { "10" = 10, "100" = 30 }
+
+[catalogs.s3tables_compaction_off]
+type = "s3tables"
+region = "eu-north-1"
+table_bucket = "lakebench-compaction-off"
+compaction = "off"

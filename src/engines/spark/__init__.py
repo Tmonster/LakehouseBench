@@ -65,11 +65,9 @@ class SparkEngine(Engine):
             raise
         return sorted(r.tableName for r in rows)
 
-    def drop_table(self, namespace: str, table: str) -> None:
-        self.sql(f"DROP TABLE IF EXISTS {CATALOG_ALIAS}.`{namespace}`.`{table}` PURGE")
-
     def create_table(self, namespace: str, table: str, parquet: Path) -> None:
-        create_table.create_table(self.spark, namespace, table, parquet)
+        create_table.create_table(self.spark, namespace, table, parquet,
+                                  after_create=lambda: self._table_created(namespace, table))
 
     def write(self, namespace: str, table: str, parquet: Path) -> None:
         write.append(self.spark, namespace, table, parquet)

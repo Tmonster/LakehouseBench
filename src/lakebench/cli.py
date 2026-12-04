@@ -28,6 +28,17 @@ def _queries(spec: str | None) -> list[int] | None:
     return out
 
 
+def _options(pairs: list[str] | None) -> dict:
+    """['driver_memory=32g', 'threads=16'] -> {'driver_memory': '32g', 'threads': 16}"""
+    out = {}
+    for pair in pairs or []:
+        k, sep, v = pair.partition("=")
+        if not sep:
+            raise SystemExit(f"--engine-opt expects key=value, got {pair!r}")
+        out[k.strip()] = int(v) if v.strip().isdigit() else v.strip()
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="lakebench", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -48,6 +59,8 @@ def main(argv: list[str] | None = None) -> int:
     common(p)
     p.add_argument("--write-engine", "-w", choices=sorted(ENGINES), required=True)
     p.add_argument("--replace", action="store_true", help="drop and recreate existing tables")
+    p.add_argument("--engine-opt", "-o", action="append", help="engine option key=value (repeatable)")
+    p.add_argument("--state", type=Path, default=Path("results"), help="where load times are recorded")
 
     p = sub.add_parser("run", help="time the benchmark queries with a read engine")
     common(p)
@@ -57,6 +70,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--repeat", type=int, default=3, help="timed runs per query (median is reported)")
     p.add_argument("--warmup", type=int, default=1, help="untimed runs per query first")
     p.add_argument("--out", type=Path, default=Path("results"))
+    p.add_argument("--resume", action="store_true", help="continue an unfinished report, skipping recorded queries")
+    p.add_argument("--no-wait", action="store_true", help="ignore the catalog's settle_minutes")
+    p.add_argument("--engine-opt", "-o", action="append", help="engine option key=value (repeatable)")
 
     p = sub.add_parser("verify", help="load with every engine, read with every engine, and check results")
     common(p)
@@ -65,7 +81,32 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--replace", action="store_true", help="reload tables even if present")
     p.add_argument("--report", type=Path, help="write the verification matrix as JSON")
 
+    p = sub.add_parser("matrix", help="load and run every catalog x benchmark x sf x writer x reader combination")
+    p.add_argument("--catalogs", required=True, help="comma list of catalog names")
+    p.add_argument("--benchmarks", default="tpch,tpcds")
+    p.add_argument("--sf", default="10,100", help="comma list of scale factors")
+    p.add_argument("--engines", default=",".join(ENGINES))
+    p.add_argument("--repeat", type=int, default=1)
+    p.add_argument("--warmup", type=int, default=0)
+    p.add_argument("--data-dir", type=Path, default=Path("data"))
+    p.add_argument("--out", type=Path, default=Path("results"))
+    p.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    p.add_argument("--memory-max", default="30G", help="memory cap per subprocess ('' to disable)")
+    p.add_argument("--query-timeout", type=float, help="seconds per query (default 600 at sf<=10, else 1800)")
+
     args = ap.parse_args(argv)
+
+    if args.cmd == "matrix":
+        from lakebench.matrix import MatrixConfig, run_matrix
+
+        split = lambda s: [x.strip() for x in s.split(",") if x.strip()]
+        totals = run_matrix(MatrixConfig(
+            catalogs=split(args.catalogs), benchmarks=split(args.benchmarks),
+            scale_factors=[float(x) for x in split(args.sf)], engines=split(args.engines),
+            repeat=args.repeat, warmup=args.warmup, data_dir=args.data_dir, out_dir=args.out,
+            config=args.config, memory_max=args.memory_max or None, query_timeout=args.query_timeout,
+        ))
+        return 0 if not totals["failed"] else 1
 
     from lakebench import runner
 
@@ -75,10 +116,12 @@ def main(argv: list[str] | None = None) -> int:
 
     catalog = load_catalog_config(args.catalog, args.config)
     if args.cmd == "load":
-        runner.load(catalog, args.benchmark, args.sf, args.write_engine, args.data_dir, replace=args.replace)
+        runner.load(catalog, args.benchmark, args.sf, args.write_engine, args.data_dir, replace=args.replace,
+                    state_root=args.state, engine_options=_options(args.engine_opt))
     elif args.cmd == "run":
         runner.run(catalog, args.benchmark, args.sf, args.write_engine, args.read_engine,
-                   queries=_queries(args.queries), repeat=args.repeat, warmup=args.warmup, out_dir=args.out)
+                   queries=_queries(args.queries), repeat=args.repeat, warmup=args.warmup, out_dir=args.out,
+                   resume=args.resume, wait=not args.no_wait, engine_options=_options(args.engine_opt))
     elif args.cmd == "verify":
         from lakebench.verify import verify
 

@@ -216,6 +216,7 @@ name = "lakebench"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "boto3" },
     { name = "duckdb" },
     { name = "pyarrow" },
     { name = "pyiceberg", extra = ["pyarrow", "sql-sqlite"] },
@@ -234,6 +235,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "boto3", specifier = ">=1.35" },
     { name = "boto3", marker = "extra == 'aws'", specifier = ">=1.35" },
     { name = "duckdb", specifier = ">=2.0,<3" },
     { name = "pyarrow", specifier = ">=18" },

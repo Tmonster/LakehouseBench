@@ -18,5 +18,6 @@ def connect_sigv4(catalog: CatalogConfig) -> Catalog:
             "rest.signing-name": catalog.signing_name,
             "rest.signing-region": catalog.region,
             "client.region": catalog.region,
+            "s3.region": catalog.region,
         },
     )

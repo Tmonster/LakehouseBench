@@ -53,11 +53,9 @@ class DuckDBEngine(Engine):
         )
         return [r[0] for r in rows]
 
-    def drop_table(self, namespace: str, table: str) -> None:
-        exec_sql(self.con, f"DROP TABLE IF EXISTS {CATALOG_ALIAS}.{ident(namespace)}.{ident(table)}")
-
     def create_table(self, namespace: str, table: str, parquet: Path) -> None:
-        create_table.create_table(self.con, namespace, table, parquet)
+        create_table.create_table(self.con, namespace, table, parquet,
+                                  after_create=lambda: self._table_created(namespace, table))
 
     def write(self, namespace: str, table: str, parquet: Path) -> None:
         write.append(self.con, namespace, table, parquet)

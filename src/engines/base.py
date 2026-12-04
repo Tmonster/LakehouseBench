@@ -32,6 +32,13 @@ class Engine(ABC):
 
     def __init__(self, catalog: CatalogConfig):
         self.catalog = catalog
+        # Called as on_table_created(namespace, table) after a table is created
+        # and before any data is written (e.g. to set catalog maintenance first).
+        self.on_table_created = None
+
+    def _table_created(self, namespace: str, table: str) -> None:
+        if self.on_table_created:
+            self.on_table_created(namespace, table)
 
     # --- catalog / table operations -------------------------------------
     @abstractmethod
@@ -40,8 +47,23 @@ class Engine(ABC):
     @abstractmethod
     def list_tables(self, namespace: str) -> list[str]: ...
 
-    @abstractmethod
-    def drop_table(self, namespace: str, table: str) -> None: ...
+    def drop_table(self, namespace: str, table: str) -> None:
+        """Drop a table and ask the catalog to purge its files.
+
+        Housekeeping, not benchmarked, so every engine goes through PyIceberg:
+        Spark's DROP ... PURGE deletes files client-side after a plain drop,
+        which S3 Tables rejects and Lakekeeper races with its own cleanup.
+        """
+        from pyiceberg.exceptions import NoSuchTableError
+
+        from engines.pyiceberg.catalog_connector import connect
+
+        if not hasattr(self, "_admin_catalog"):
+            self._admin_catalog = connect(self.catalog)
+        try:
+            self._admin_catalog.purge_table((namespace, table))
+        except NoSuchTableError:
+            pass
 
     @abstractmethod
     def create_table(self, namespace: str, table: str, parquet: Path) -> None: ...
